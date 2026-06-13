@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>競馬データ予想ツール</title>
+<style>
+  :root{
+    --paper:#f7f4ec;
+    --ink:#1a1a1a;
+    --vermilion:#8b3a3a;
+    --green:#2c4a3e;
+    --line:#cfc8b8;
+    --gray:#8a8478;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family: "Hiragino Mincho ProN","Yu Mincho", serif;
+    line-height:1.6;
+    padding:20px;
+  }
+  h1{
+    font-size:1.4rem;
+    letter-spacing:0.15em;
+    border-bottom:3px double var(--ink);
+    padding-bottom:10px;
+    margin-bottom:4px;
+  }
+  .sub{
+    font-size:0.8rem;
+    color:var(--gray);
+    margin-bottom:20px;
+    letter-spacing:0.05em;
+  }
+  .panel{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:16px;
+    margin-bottom:20px;
+  }
+  textarea{
+    width:100%;
+    height:140px;
+    font-family: "SF Mono","Menlo",monospace;
+    font-size:0.75rem;
+    border:1px solid var(--line);
+    padding:10px;
+    background:#fdfcf8;
+    color:var(--ink);
+    resize:vertical;
+  }
+  .row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:center;
+    margin-top:10px;
+  }
+  button{
+    font-family:inherit;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    padding:10px 22px;
+    font-size:0.9rem;
+    letter-spacing:0.1em;
+    cursor:pointer;
+    border-radius:2px;
+  }
+  button:hover{background:var(--vermilion);}
+  button.secondary{
+    background:transparent;
+    color:var(--ink);
+    border:1px solid var(--ink);
+  }
+  .race-info{
+    font-size:0.85rem;
+    color:var(--green);
+    font-weight:bold;
+    letter-spacing:0.05em;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:0.85rem;
+  }
+  th,td{
+    border-bottom:1px solid var(--line);
+    padding:8px 6px;
+    text-align:left;
+    vertical-align:top;
+  }
+  th{
+    font-size:0.7rem;
+    color:var(--gray);
+    letter-spacing:0.1em;
+    border-bottom:2px solid var(--ink);
+  }
+  .rank{
+    font-family:"SF Mono",monospace;
+    font-size:1.1rem;
+    font-weight:bold;
+    color:var(--vermilion);
+    width:2.2em;
+  }
+  .horse-name{
+    font-weight:bold;
+    font-size:0.95rem;
+  }
+  .pedigree{
+    font-size:0.7rem;
+    color:var(--gray);
+  }
+  .score{
+    font-family:"SF Mono",monospace;
+    font-weight:bold;
+    text-align:right;
+    white-space:nowrap;
+  }
+  .bars{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    font-size:0.65rem;
+    color:var(--gray);
+    min-width:140px;
+  }
+  .bar-row{display:flex;align-items:center;gap:4px;}
+  .bar-label{width:34px;flex-shrink:0;}
+  .bar-track{flex:1;height:6px;background:var(--line);border-radius:2px;overflow:hidden;}
+  .bar-fill{height:100%;background:var(--green);}
+  .bar-fill.neg{background:var(--vermilion);}
+  .note{
+    font-size:0.75rem;
+    color:var(--gray);
+    margin-top:16px;
+    border-top:1px solid var(--line);
+    padding-top:10px;
+  }
+  .error{
+    color:var(--vermilion);
+    font-size:0.85rem;
+    margin-top:10px;
+  }
+  .weight-controls{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:10px;
+    margin-top:10px;
+    font-size:0.75rem;
+  }
+  .weight-controls label{display:flex;flex-direction:column;gap:4px;color:var(--gray);}
+  .weight-controls input[type=range]{width:100%;}
+  .input-cols{
+    display:flex;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .input-col{
+    flex:1;
+    min-width:240px;
+  }
+  @media (max-width:600px){
+    th:nth-child(4), td:nth-child(4){display:none;}
+  }
+</style>
+</head>
+<body>
+
+<h1>競馬データ予想ツール</h1>
+<div class="sub">netkeiba「馬柱(5走表示)」のテキストを貼り付けて着順予想 — 参考情報・的中保証なし</div>
+
+<div class="panel">
+  <div class="input-cols">
+    <div class="input-col">
+      <div style="font-size:0.8rem;color:var(--gray);margin-bottom:6px;">出馬表テキストを貼り付け</div>
+      <textarea id="input" placeholder="ブックマークレットでコピーしたテキストをここに貼り付けてください"></textarea>
+      <div class="row">
+        <button class="secondary" onclick="document.getElementById('input').value='';document.getElementById('result').innerHTML='';"> クリア</button>
+      </div>
+    </div>
+    <div class="input-col">
+      <div style="font-size:0.8rem;color:var(--gray);margin-bottom:6px;">(任意) 実際の結果テキストを貼り付けて精度検証</div>
+      <textarea id="resultInput" placeholder="result.html のテキストをここに貼り付けると、予想と実際の着順を比較します"></textarea>
+      <div class="row">
+        <button class="secondary" onclick="document.getElementById('resultInput').value='';if(document.getElementById('input').value.trim())runAnalysis();"> クリア</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px;">
+    <button onclick="runAnalysis()">予想する</button>
+  </div>
+
+  <div class="weight-controls">
+    <label>近走成績の重視度
+      <input type="range" id="w_recent" min="0" max="100" value="40">
+    </label>
+    <label>距離適性の重視度
+      <input type="range" id="w_dist" min="0" max="100" value="20">
+    </label>
+    <label>人気・市場評価の重視度
+      <input type="range" id="w_pop" min="0" max="100" value="20">
+    </label>
+    <label>クラス(重賞経験)の重視度
+      <input type="range" id="w_class" min="0" max="100" value="20">
+    </label>
+  </div>
+</div>
+
+<div id="result"></div>
+
+<div class="note">
+  ※本ツールはnetkeibaに掲載された情報を元にした参考分析です。的中を保証するものではありません。実際の出走・オッズ等は主催者発表情報をご確認ください。<br>
+  ※スコアは「直近成績(勝ち馬との差)」「距離適性」「人気」「重賞経験」を組み合わせた簡易指標です。重み付けはスライダーで調整できます。
+</div>
+
+<script>
+function parseRaceData(text){
+  // 正規化: 改行をスペースに、連続スペースを単一に
+  const norm = text.replace(/\r/g,' ').replace(/\n/g,' ').replace(/\s+/g,' ').trim();
+
+  // レース基本情報の抽出 (距離・馬場状態)
+  const raceMeta = {distance:null, surface:null, condition:null};
+  let m = norm.match(/(芝|ダ)(\d{3,4})m/);
+  if(m){ raceMeta.surface = m[1]; raceMeta.distance = parseInt(m[2]); }
+  m = norm.match(/馬場[:：]\s*(良|稍重|重|不良|−|―)/);
+  if(m){ raceMeta.condition = m[1]; }
+
+  // 馬ごとのブロックを分割: "数字 数字 -- " で始まるパターンを区切りに使う
+  const horseSplitRegex = /(\d{1,2})\s+(\d{1,2})\s+--\s+/g;
+  let indices = [];
+  let mm;
+  while((mm = horseSplitRegex.exec(norm)) !== null){
+    indices.push({start:mm.index, waku:mm[1], umaban:mm[2], headerEnd:horseSplitRegex.lastIndex});
+  }
+
+  const horses = [];
+  for(let i=0;i<indices.length;i++){
+    const cur = indices[i];
+    const next = indices[i+1] ? indices[i+1].start : norm.length;
+    const block = norm.slice(cur.headerEnd, next).trim();
+    const horse = parseHorseBlock(block, cur.waku, cur.umaban, raceMeta.distance);
+    if(horse) horses.push(horse);
+  }
+  return {raceMeta, horses};
+}
+
+function parseHorseBlock(block, waku, umaban, currentDistance){
+  // ヘッダー部分: 馬名 父 母(母父) 厩舎 脚質 間隔 オッズ(人気) 性齢毛色 騎手 斤量
+  const headerRegex = /^(\S+)\s+(\S+)\s+(\S+)\s+\(([^)]+)\)\s+(\S+・\S+)\s+([逃先差追])\s+(連闘|中\d+週)\s+(?:\d+kg\([+-]?\d+\)\s+)?([\d.]+)\s*\((\d+)人気\)\s+(\S+?\d+\S+?)\s+(\S+)\s+([\d.]+)\s+(.*)$/;
+  const hm = block.match(headerRegex);
+  if(!hm) return null;
+
+  const horse = {
+    waku, umaban,
+    sire: hm[1],
+    name: hm[2],
+    dam: hm[3],
+    damsire: hm[4],
+    stable: hm[5],
+    style: hm[6],
+    interval: hm[7],
+    odds: parseFloat(hm[8]),
+    popularity: parseInt(hm[9]),
+    sexAgeColor: hm[10],
+    jockey: hm[11],
+    weight: parseFloat(hm[12]),
+    races: []
+  };
+
+  let rest = hm[13];
+
+  // 各走のパターン
+  const raceRegex = /(\d{4}\.\d{2}\.\d{2})\s+(\S+)\s+(\d+)\s+(.+?)\s+(ダ|芝)(\d{3,4})\s+([\d:.]+)\s+(良|稍|重|不)\s+(\d+)頭\s+(\d+)番\s+(\d+)人\s+(\S+)\s+([\d.]+)\s+([\d\-]+)\s+\(([\d.]+)\)\s+(\d+)\(([+-]?\d+)\)\s+(\S+?)\(([+-]?[\d.]+)\)/g;
+
+  let rm;
+  while((rm = raceRegex.exec(rest)) !== null){
+    horse.races.push({
+      date: rm[1],
+      track: rm[2],
+      raceNo: rm[3],
+      raceName: rm[4].replace(/重賞$/,'').trim(),
+      isGrade: /重賞/.test(rm[4]),
+      surface: rm[5],
+      distance: parseInt(rm[6]),
+      time: rm[7],
+      condition: rm[8],
+      fieldSize: parseInt(rm[9]),
+      gateNo: parseInt(rm[10]),
+      racePopularity: parseInt(rm[11]),
+      jockey: rm[12],
+      jockeyWeight: parseFloat(rm[13]),
+      passing: rm[14],
+      lastSpurt: parseFloat(rm[15]),
+      bodyWeight: parseInt(rm[16]),
+      bodyWeightDiff: parseInt(rm[17]),
+      winnerOrSelf: rm[18],
+      margin: parseFloat(rm[19])
+    });
+  }
+
+  return horse;
+}
+
+function scoreHorses(horses, raceMeta, weights){
+  const total = weights.recent + weights.dist + weights.pop + weights.cls;
+  const w = {
+    recent: weights.recent/total,
+    dist: weights.dist/total,
+    pop: weights.pop/total,
+    cls: weights.cls/total
+  };
+
+  // 人気の最大値（正規化用）
+  const maxPop = Math.max(...horses.map(h=>h.popularity||10));
+
+  horses.forEach(h=>{
+    // 1. 直近成績スコア: marginが小さい(0=勝利)ほど高評価。直近ほど重み大
+    let recentScore = 0, recentWeightSum = 0;
+    h.races.forEach((r, idx)=>{
+      const weight = [5,4,3,2,1][idx] || 1;
+      // margin: 0以下なら勝利扱いで満点寄り、大きいほど減点
+      let m = r.margin;
+      let raceScore;
+      if(m <= 0) raceScore = 10; // 勝利
+      else raceScore = Math.max(0, 10 - m*2.2);
+      // クラスボーナス: 重賞での好走は評価を上げる
+      if(r.isGrade) raceScore *= 1.05;
+      recentScore += raceScore * weight;
+      recentWeightSum += weight;
+    });
+    const recentAvg = recentWeightSum > 0 ? recentScore/recentWeightSum : 5;
+
+    // 2. 距離適性スコア: 現在距離との差が小さいほど高評価
+    let distScore = 5;
+    if(currentDistanceAvailable(raceMeta) && h.races.length>0){
+      const diffs = h.races.map(r=> Math.abs(r.distance - raceMeta.distance));
+      const avgDiff = diffs.reduce((a,b)=>a+b,0)/diffs.length;
+      distScore = Math.max(0, 10 - avgDiff/100);
+    }
+
+    // 3. 人気スコア: 人気上位ほど高評価（逆数を正規化）
+    const popScore = h.popularity ? Math.max(0, 10 - (h.popularity-1) * (10/Math.max(maxPop-1,1))) : 5;
+
+    // 4. クラス(重賞経験)スコア: 5走中の重賞出走割合
+    const gradeCount = h.races.filter(r=>r.isGrade).length;
+    const clsScore = h.races.length>0 ? (gradeCount/h.races.length)*10 : 0;
+
+    h._scores = {recent: recentAvg, dist: distScore, pop: popScore, cls: clsScore};
+    h._total = recentAvg*w.recent + distScore*w.dist + popScore*w.pop + clsScore*w.cls;
+  });
+
+  return horses.sort((a,b)=>b._total - a._total);
+}
+
+function currentDistanceAvailable(raceMeta){
+  return raceMeta && raceMeta.distance;
+}
+
+function parseResultData(text){
+  const norm = text.replace(/\r/g,' ').replace(/\n/g,' ').replace(/\s+/g,' ').trim();
+  const re = /(\d+)\s+(\d+)\s+(\d+)\s+(\S+?)\s+(牡|牝|セ)(\d+)\s+([\d.]+)\s+(\S+?)\s+([\d:.]+)\s+(.+?)\s+([\d.]+)\s+([\d.]+)\s+(\S+)\s+(\d+)\(([+-]?\d+)\)/g;
+  const results = [];
+  let m;
+  while((m = re.exec(norm)) !== null){
+    const tokens = m[10].trim().split(/\s+/);
+    const popularity = parseInt(tokens[tokens.length-1]);
+    results.push({
+      finish: parseInt(m[1]),
+      umaban: m[3],
+      name: m[4],
+      odds: parseFloat(m[11]),
+      popularity: popularity
+    });
+  }
+  return results;
+}
+
+function compareWithResult(ranked, results){
+  if(!results.length) return null;
+  const resultMap = {};
+  results.forEach(r=> resultMap[r.umaban] = r);
+
+  const rows = ranked.map((h, idx)=>{
+    const actual = resultMap[h.umaban];
+    return {
+      umaban: h.umaban,
+      name: h.name,
+      predictedRank: idx+1,
+      predictedScore: h._total,
+      actualFinish: actual ? actual.finish : null,
+      actualPop: actual ? actual.popularity : null
+    };
+  });
+
+  const n = rows.filter(r=>r.actualFinish!==null).length;
+  const winHit = rows[0] && rows[0].actualFinish === 1;
+  const top3PredictedUmaban = rows.slice(0,3).map(r=>r.umaban);
+  const top3Actual = results.filter(r=>r.finish<=3).map(r=>r.umaban);
+  const top3Overlap = top3PredictedUmaban.filter(u=>top3Actual.includes(u)).length;
+
+  let spearman = null;
+  if(n >= 2){
+    const validRows = rows.filter(r=>r.actualFinish!==null);
+    const meanPred = validRows.reduce((a,r)=>a+r.predictedRank,0)/n;
+    const meanAct = validRows.reduce((a,r)=>a+r.actualFinish,0)/n;
+    let cov=0, varP=0, varA=0;
+    validRows.forEach(r=>{
+      cov += (r.predictedRank-meanPred)*(r.actualFinish-meanAct);
+      varP += (r.predictedRank-meanPred)**2;
+      varA += (r.actualFinish-meanAct)**2;
+    });
+    spearman = (varP>0 && varA>0) ? cov/Math.sqrt(varP*varA) : null;
+  }
+
+  return {rows, winHit, top3Overlap, spearman};
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function bar(label, value){
+  const pct = Math.max(0, Math.min(100, value*10));
+  return `<div class="bar-row"><span class="bar-label">${label}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div><span>${value.toFixed(1)}</span></div>`;
+}
+
+function runAnalysis(){
+  const text = document.getElementById('input').value;
+  const resultEl = document.getElementById('result');
+  if(!text.trim()){
+    resultEl.innerHTML = '<div class="error">テキストが入力されていません。</div>';
+    return;
+  }
+
+  let parsed;
+  try{
+    parsed = parseRaceData(text);
+  }catch(e){
+    resultEl.innerHTML = '<div class="error">解析中にエラーが発生しました: '+escapeHtml(e.message)+'</div>';
+    return;
+  }
+
+  if(!parsed.horses.length){
+    resultEl.innerHTML = '<div class="error">出走馬データを認識できませんでした。テキスト形式をご確認ください(netkeiba「馬柱(5走表示)」ページのテキストを想定しています)。</div>';
+    return;
+  }
+
+  const weights = {
+    recent: parseInt(document.getElementById('w_recent').value),
+    dist: parseInt(document.getElementById('w_dist').value),
+    pop: parseInt(document.getElementById('w_pop').value),
+    cls: parseInt(document.getElementById('w_class').value)
+  };
+
+  const ranked = scoreHorses(parsed.horses, parsed.raceMeta, weights);
+
+  let html = '';
+  if(parsed.raceMeta.distance){
+    html += `<div class="panel"><span class="race-info">今回: ${parsed.raceMeta.surface||''}${parsed.raceMeta.distance}m ${parsed.raceMeta.condition?('馬場:'+parsed.raceMeta.condition):''}</span> &nbsp;|&nbsp; 認識した出走馬数: ${ranked.length}頭</div>`;
+  } else {
+    html += `<div class="panel"><span class="race-info">認識した出走馬数: ${ranked.length}頭</span>（距離情報は未検出のため距離適性スコアは中立値です）</div>`;
+  }
+
+  html += '<div class="panel"><table><thead><tr><th>予想</th><th>馬番</th><th>馬名 / 血統</th><th>直近成績</th><th>スコア内訳</th><th>総合</th></tr></thead><tbody>';
+
+  ranked.forEach((h, idx)=>{
+    const recentSummary = h.races.map(r=>{
+      const m = r.margin<=0 ? '0/勝利' : r.margin.toFixed(1);
+      return `${r.date.slice(5).replace('.','/')} ${r.surface}${r.distance} ${r.condition} 差${m}${r.isGrade?'<span style="color:var(--vermilion)">[重]</span>':''}`;
+    }).join('<br>');
+
+    html += `<tr>
+      <td class="rank">${idx+1}</td>
+      <td>${h.umaban}</td>
+      <td>
+        <div class="horse-name">${escapeHtml(h.name)}</div>
+        <div class="pedigree">父:${escapeHtml(h.sire)} / 母父:${escapeHtml(h.damsire)}</div>
+        <div class="pedigree">${escapeHtml(h.sexAgeColor)} ${escapeHtml(h.jockey)} ${h.weight}kg / 人気${h.popularity}(${h.odds})</div>
+      </td>
+      <td style="font-size:0.7rem;color:var(--gray);">${recentSummary}</td>
+      <td>
+        <div class="bars">
+          ${bar('近走', h._scores.recent)}
+          ${bar('距離', h._scores.dist)}
+          ${bar('人気', h._scores.pop)}
+          ${bar('クラス', h._scores.cls)}
+        </div>
+      </td>
+      <td class="score">${h._total.toFixed(2)}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table></div>';
+
+  // 結果との比較
+  const resultText = document.getElementById('resultInput').value;
+  if(resultText.trim()){
+    const results = parseResultData(resultText);
+    const cmp = compareWithResult(ranked, results);
+    if(cmp && cmp.rows.length){
+      html += '<div class="panel"><div class="race-info" style="margin-bottom:10px;">予想 vs 結果</div>';
+      html += '<table><thead><tr><th>馬番</th><th>馬名</th><th>予想順位</th><th>実際の着順</th><th>実際の人気</th><th>スコア</th></tr></thead><tbody>';
+      cmp.rows.forEach(r=>{
+        const hit = r.actualFinish === r.predictedRank;
+        const style = hit ? 'color:var(--green);font-weight:bold;' : (r.actualFinish && r.actualFinish<=3 ? 'color:var(--vermilion);' : '');
+        html += `<tr>
+          <td>${r.umaban}</td>
+          <td>${escapeHtml(r.name)}</td>
+          <td class="rank">${r.predictedRank}</td>
+          <td style="${style}">${r.actualFinish !== null ? r.actualFinish+'着' : '-'}</td>
+          <td>${r.actualPop !== null ? r.actualPop+'人気' : '-'}</td>
+          <td class="score">${r.predictedScore.toFixed(2)}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      html += `<div style="margin-top:10px;font-size:0.8rem;">
+        本命(1位予想)の的中: ${cmp.winHit ? '<span style="color:var(--green);font-weight:bold;">○ 1着</span>' : '×'}<br>
+        予想上位3頭のうち実際の3着以内に入った数: ${cmp.top3Overlap} / 3<br>
+        順位相関(スピアマン, 1に近いほど予想順位と実際着順が一致): ${cmp.spearman !== null ? cmp.spearman.toFixed(2) : '算出不可'}
+      </div>`;
+      html += '</div>';
+    } else {
+      html += '<div class="error">結果テキストを認識できませんでした。result.html のテキストを貼り付けてください。</div>';
+    }
+  }
+
+  resultEl.innerHTML = html;
+}
+
+// スライダー変更時に自動再計算（データがあれば）
+['w_recent','w_dist','w_pop','w_class'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{
+    if(document.getElementById('input').value.trim() && document.getElementById('result').innerHTML){
+      runAnalysis();
+    }
+  });
+});
+</script>
+
+</body>
+</html>
